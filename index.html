@@ -1,0 +1,498 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Gửi Phạm Thảo Vy</title>
+  <style>
+    :root {
+      --bg-1: #0d0614;
+      --bg-2: #240b2c;
+      --bg-3: #3a1233;
+      --pink-1: #ff5d8f;
+      --pink-2: #ff2e63;
+      --pink-3: #ffb3c6;
+      --glow: rgba(255, 64, 129, 0.55);
+      --text: #fff3f8;
+      --muted: rgba(255, 224, 238, 0.85);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      min-height: 100vh;
+      display: grid;
+      place-items: center;
+      overflow: hidden;
+      font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      color: var(--text);
+      background:
+        radial-gradient(circle at 20% 20%, rgba(255, 93, 143, 0.25), transparent 40%),
+        radial-gradient(circle at 80% 30%, rgba(168, 85, 247, 0.22), transparent 42%),
+        radial-gradient(circle at 50% 85%, rgba(255, 46, 99, 0.22), transparent 45%),
+        linear-gradient(145deg, var(--bg-1), var(--bg-2) 50%, var(--bg-3));
+      background-size: 140% 140%;
+      animation: bgShift 14s ease-in-out infinite alternate;
+      position: relative;
+      user-select: none;
+    }
+
+    /* Các quầng sáng bokeh trôi chậm ở nền */
+    .bokeh {
+      position: fixed;
+      inset: 0;
+      overflow: hidden;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .bokeh span {
+      position: absolute;
+      border-radius: 50%;
+      filter: blur(42px);
+      opacity: 0.35;
+      animation: drift 16s ease-in-out infinite alternate;
+    }
+
+    .bokeh span:nth-child(1) {
+      width: 260px; height: 260px;
+      background: #ff4d88;
+      top: 10%; left: 12%;
+      animation-duration: 18s;
+    }
+
+    .bokeh span:nth-child(2) {
+      width: 320px; height: 320px;
+      background: #9d4edd;
+      bottom: 8%; right: 10%;
+      animation-duration: 22s;
+      animation-delay: -5s;
+    }
+
+    .bokeh span:nth-child(3) {
+      width: 200px; height: 200px;
+      background: #ff85b3;
+      top: 55%; left: 60%;
+      animation-duration: 15s;
+      animation-delay: -3s;
+    }
+
+    /* Canvas bầu trời sao + mưa tim */
+    #fxCanvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 1;
+    }
+
+    /* Thẻ kính mờ chính giữa */
+    .scene {
+      position: relative;
+      z-index: 2;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 22px;
+      padding: 40px 44px 34px;
+      border-radius: 28px;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 194, 214, 0.22);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      box-shadow:
+        0 24px 60px rgba(0, 0, 0, 0.45),
+        inset 0 1px 0 rgba(255, 255, 255, 0.18);
+      text-align: center;
+      max-width: min(92vw, 440px);
+      perspective: 900px;
+    }
+
+    .heart-wrap {
+      position: relative;
+      display: grid;
+      place-items: center;
+      width: min(230px, 56vw);
+      aspect-ratio: 1 / 1;
+    }
+
+    /* Vòng sóng ánh sáng đập theo nhịp */
+    .pulse-ring {
+      position: absolute;
+      inset: 12%;
+      border-radius: 50%;
+      border: 2px solid rgba(255, 133, 179, 0.5);
+      pointer-events: none;
+      animation: ringPulse 2.4s ease-out infinite;
+    }
+
+    .pulse-ring.delay {
+      animation-delay: 1.2s;
+    }
+
+    .heart-btn {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      border: 0;
+      background: transparent;
+      cursor: pointer;
+      outline: none;
+      filter: drop-shadow(0 16px 38px var(--glow));
+      animation: beat 1.35s ease-in-out infinite;
+      transform-style: preserve-3d;
+      transition: transform 0.15s ease-out;
+    }
+
+    .heart-btn svg {
+      width: 100%;
+      height: 100%;
+      overflow: visible;
+    }
+
+    .heart-path {
+      fill: url(#heartGrad);
+      stroke: rgba(255, 255, 255, 0.42);
+      stroke-width: 1.4;
+    }
+
+    .eyebrow {
+      font-size: 0.85rem;
+      letter-spacing: 0.2em;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: 6px;
+    }
+
+    .title {
+      font-size: clamp(1.9rem, 5vw, 2.7rem);
+      font-weight: 800;
+      letter-spacing: 0.02em;
+      background: linear-gradient(90deg, #ffe0ec, #ff85b3, #ff4d88, #ffd6e6);
+      background-size: 220% auto;
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+      filter: drop-shadow(0 0 18px rgba(255, 77, 136, 0.45));
+      animation: shimmer 5s linear infinite;
+    }
+
+    .message {
+      margin-top: 10px;
+      min-height: 1.6em;
+      font-size: 1rem;
+      color: var(--muted);
+    }
+
+    .cursor {
+      display: inline-block;
+      width: 2px;
+      height: 1em;
+      background: var(--pink-3);
+      margin-left: 3px;
+      vertical-align: -2px;
+      animation: blink 0.9s steps(1) infinite;
+    }
+
+    .actions {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      justify-content: center;
+      margin-top: 4px;
+    }
+
+    .pill-btn {
+      padding: 8px 16px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 194, 214, 0.35);
+      background: rgba(255, 77, 136, 0.16);
+      color: var(--text);
+      font-size: 0.88rem;
+      cursor: pointer;
+      transition: background 0.2s ease, transform 0.15s ease;
+    }
+
+    .pill-btn:hover {
+      background: rgba(255, 77, 136, 0.32);
+      transform: translateY(-1px);
+    }
+
+    .floating-heart {
+      position: fixed;
+      pointer-events: none;
+      z-index: 3;
+      color: var(--pink-1);
+      text-shadow: 0 0 12px var(--glow);
+      animation: floatUp var(--dur, 2s) ease-out forwards;
+    }
+
+    @keyframes bgShift {
+      0% { background-position: 0% 0%; }
+      100% { background-position: 100% 100%; }
+    }
+
+    @keyframes drift {
+      0% { transform: translate(0, 0) scale(1); }
+      100% { transform: translate(45px, -35px) scale(1.18); }
+    }
+
+    @keyframes beat {
+      0%, 100% { transform: scale(1); }
+      14% { transform: scale(1.12); }
+      28% { transform: scale(0.98); }
+      42% { transform: scale(1.07); }
+      70% { transform: scale(1); }
+    }
+
+    @keyframes ringPulse {
+      0% { transform: scale(0.7); opacity: 0.7; }
+      100% { transform: scale(1.45); opacity: 0; }
+    }
+
+    @keyframes shimmer {
+      to { background-position: 220% center; }
+    }
+
+    @keyframes blink {
+      50% { opacity: 0; }
+    }
+
+    @keyframes floatUp {
+      0% {
+        opacity: 0.95;
+        transform: translate(-50%, 0) scale(0.55) rotate(var(--rot, 0deg));
+      }
+      100% {
+        opacity: 0;
+        transform: translate(calc(-50% + var(--dx, 0px)), -210px) scale(1.35) rotate(calc(var(--rot, 0deg) + 22deg));
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation: none !important;
+        transition: none !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="bokeh" aria-hidden="true">
+    <span></span>
+    <span></span>
+    <span></span>
+  </div>
+
+  <canvas id="fxCanvas" aria-hidden="true"></canvas>
+
+  <main class="scene" id="card">
+    <div class="heart-wrap">
+      <div class="pulse-ring"></div>
+      <div class="pulse-ring delay"></div>
+      <button class="heart-btn" id="heartBtn" type="button" aria-label="Bấm để thả tim">
+        <svg viewBox="0 0 100 100" role="img" aria-hidden="true">
+          <defs>
+            <linearGradient id="heartGrad" x1="15%" y1="10%" x2="85%" y2="95%">
+              <stop offset="0%" stop-color="#ffb3c6" />
+              <stop offset="45%" stop-color="#ff4d88" />
+              <stop offset="100%" stop-color="#c9184a" />
+            </linearGradient>
+          </defs>
+          <path
+            class="heart-path"
+            d="M50 88
+               C50 88, 12 61, 12 34
+               C12 20, 23 11, 35 11
+               C42 11, 47 15, 50 21
+               C53 15, 58 11, 65 11
+               C77 11, 88 20, 88 34
+               C88 61, 50 88, 50 88 Z"
+          />
+        </svg>
+      </button>
+    </div>
+
+    <div>
+      <p class="eyebrow">Gửi đến</p>
+      <h1 class="title">Phạm Thảo Vy</h1>
+      <p class="message"><span id="typed"></span><span class="cursor"></span></p>
+    </div>
+
+    <div class="actions">
+      <button class="pill-btn" id="burstBtn" type="button">Bắn tim</button>
+      <button class="pill-btn" id="rainBtn" type="button">Tắt mưa tim</button>
+    </div>
+  </main>
+
+  <script>
+    // 1. Hiệu ứng chữ chạy (typewriter)
+    const lines = [
+      "Chúc bạn luôn rạng rỡ và hạnh phúc",
+      "Mỗi ngày đều tràn ngập niềm vui",
+      "Bấm vào bất kỳ đâu để thả tim"
+    ];
+    const typedEl = document.getElementById("typed");
+    let lineIdx = 0, charIdx = 0, deleting = false;
+
+    function typeLoop() {
+      const current = lines[lineIdx];
+      typedEl.textContent = current.slice(0, charIdx);
+
+      if (!deleting && charIdx < current.length) {
+        charIdx++;
+        setTimeout(typeLoop, 55);
+      } else if (!deleting && charIdx === current.length) {
+        deleting = true;
+        setTimeout(typeLoop, 1800);
+      } else if (deleting && charIdx > 0) {
+        charIdx--;
+        setTimeout(typeLoop, 28);
+      } else {
+        deleting = false;
+        lineIdx = (lineIdx + 1) % lines.length;
+        setTimeout(typeLoop, 300);
+      }
+    }
+    typeLoop();
+
+    // 2. Canvas sao lấp lánh + mưa tim nền
+    const canvas = document.getElementById("fxCanvas");
+    const ctx = canvas.getContext("2d");
+    let W = 0, H = 0, rainOn = true;
+
+    function resize() {
+      W = canvas.width = window.innerWidth;
+      H = canvas.height = window.innerHeight;
+    }
+    resize();
+    window.addEventListener("resize", resize);
+
+    const stars = Array.from({ length: 70 }, () => ({
+      x: Math.random() * W,
+      y: Math.random() * H,
+      r: Math.random() * 1.6 + 0.4,
+      a: Math.random(),
+      da: (Math.random() * 0.015 + 0.005) * (Math.random() < 0.5 ? 1 : -1)
+    }));
+
+    const falling = Array.from({ length: 24 }, () => ({
+      x: Math.random() * W,
+      y: Math.random() * H,
+      size: 10 + Math.random() * 14,
+      speed: 0.6 + Math.random() * 1.1,
+      sway: Math.random() * Math.PI * 2,
+      alpha: 0.25 + Math.random() * 0.45
+    }));
+
+    function drawMiniHeart(x, y, size, alpha) {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.scale(size / 20, size / 20);
+      ctx.beginPath();
+      ctx.moveTo(0, 6);
+      ctx.bezierCurveTo(-10, -2, -10, -12, 0, -5);
+      ctx.bezierCurveTo(10, -12, 10, -2, 0, 6);
+      ctx.closePath();
+      ctx.fillStyle = `rgba(255, 133, 179, ${alpha})`;
+      ctx.fill();
+      ctx.restore();
+    }
+
+    function animateCanvas() {
+      ctx.clearRect(0, 0, W, H);
+
+      for (const s of stars) {
+        s.a += s.da;
+        if (s.a <= 0.1 || s.a >= 1) s.da *= -1;
+        ctx.beginPath();
+        ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+        ctx.fillStyle = `rgba(255, 240, 248, ${s.a})`;
+        ctx.fill();
+      }
+
+      if (rainOn) {
+        for (const h of falling) {
+          h.y += h.speed;
+          h.sway += 0.02;
+          const x = h.x + Math.sin(h.sway) * 18;
+          if (h.y > H + 24) {
+            h.y = -20;
+            h.x = Math.random() * W;
+          }
+          drawMiniHeart(x, h.y, h.size, h.alpha);
+        }
+      }
+
+      requestAnimationFrame(animateCanvas);
+    }
+    animateCanvas();
+
+    // 3. Thả tim khi click vào trái tim / màn hình
+    const colors = ["#ff5d8f", "#ff85b3", "#ffd6e6", "#ff2e63", "#f7aef8"];
+    function spawnHeart(x, y, count = 8) {
+      for (let i = 0; i < count; i++) {
+        const el = document.createElement("span");
+        el.className = "floating-heart";
+        el.textContent = "♥";
+
+        const dx = (Math.random() - 0.5) * 180;
+        const size = 14 + Math.random() * 22;
+        el.style.left = `${x + (Math.random() - 0.5) * 32}px`;
+        el.style.top = `${y + (Math.random() - 0.5) * 20}px`;
+        el.style.fontSize = `${size}px`;
+        el.style.color = colors[Math.floor(Math.random() * colors.length)];
+        el.style.setProperty("--dx", `${dx}px`);
+        el.style.setProperty("--rot", `${(Math.random() - 0.5) * 40}deg`);
+        el.style.setProperty("--dur", `${1.4 + Math.random() * 1.1}s`);
+
+        document.body.appendChild(el);
+        el.addEventListener("animationend", () => el.remove(), { once: true });
+      }
+    }
+
+    const heartBtn = document.getElementById("heartBtn");
+    const burstBtn = document.getElementById("burstBtn");
+    const rainBtn = document.getElementById("rainBtn");
+
+    heartBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      const r = heartBtn.getBoundingClientRect();
+      spawnHeart(r.left + r.width / 2, r.top + r.height / 2, 12);
+    });
+
+    burstBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      const r = heartBtn.getBoundingClientRect();
+      spawnHeart(r.left + r.width / 2, r.top + r.height / 2, 20);
+    });
+
+    rainBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      rainOn = !rainOn;
+      rainBtn.textContent = rainOn ? "Tắt mưa tim" : "Bật mưa tim";
+    });
+
+    document.addEventListener("click", (e) => {
+      spawnHeart(e.clientX, e.clientY, 6);
+    });
+
+    // 4. Hiệu ứng nghiêng 3D nhẹ khi rê chuột qua thẻ
+    const card = document.getElementById("card");
+    card.addEventListener("mousemove", (e) => {
+      const r = card.getBoundingClientRect();
+      const rx = ((e.clientY - r.top) / r.height - 0.5) * -8;
+      const ry = ((e.clientX - r.left) / r.width - 0.5) * 8;
+      card.style.transform = `rotateX(${rx}deg) rotateY(${ry}deg)`;
+    });
+    card.addEventListener("mouseleave", () => {
+      card.style.transform = "rotateX(0deg) rotateY(0deg)";
+    });
+  </script>
+</body>
+</html>
